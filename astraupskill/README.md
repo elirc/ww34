@@ -10,6 +10,15 @@ The existing listing advisory lock, serializable booking transactions, overlap r
 
 Payments are still deterministic mock operations. The adapter validates positive integer amounts and required references without persisting token material. No external provider was invoked. The course distinguishes mocked transaction evidence from actual timezone child-process tests and records accepted command results in VERIFICATION.
 
+## How to use this course
+
+Read [01-CODEBASE-MAP](01-CODEBASE-MAP.md) for the line-level map, then [02-CONCEPTS](02-CONCEPTS.md) for the calendar and
+money rules, then [03-WORKED-CHANGE](03-WORKED-CHANGE.md) for the review locking change. Every chapter now ends its prose
+with a Goal/Check exercise; [06-SOLUTIONS-AND-REVIEW](06-SOLUTIONS-AND-REVIEW.md) also lists senior-review findings that the
+completed work did **not** address, most importantly that identity comes from a client-supplied `x-demo-user-id` header or
+cookie (`src/lib/auth/session.ts:22-25`) and that payment capture and refund run inside database transactions that can still
+roll back (`src/services/bookingService.ts:231-235, 310-313`).
+
 ## Source excerpt
 
 From [src/lib/pricing/calendar.ts](../src/lib/pricing/calendar.ts).

@@ -71,3 +71,13 @@
 **What to look for:** The test exercises the host inbox route and proves that a guest actor is rejected before host-scoped reads happen.
 **What to trace:** Calls `src/app/api/dashboard/host-bookings/route.ts`; that route calls `src/services/bookingService.ts` which calls `src/lib/guards/authorization.ts`.
 **What a junior would likely miss:** Good tests lock down where a request is rejected, not just that “something failed.”
+
+## Checkpoints added with the calendar and review work
+
+- **Calendar.** **Goal:** read `src/lib/pricing/calendar.ts`. **Check:** explain why `calendarDate("2026-02-30")` throws (the
+  `Date` rolls to March 2, so the round-trip check at lines 8-9 fails).
+- **Pricing.** **Goal:** read `pricingEngine.ts:29-39`. **Check:** say whether two overlapping 10% rules on one night add 20% of the
+  base (yes) or compound (no).
+- **Reviews.** **Goal:** read `reviewService.ts:22-41`. **Check:** list the facts re-checked after the lock (actor, listing, status,
+  check-out) and the one check that is only a read (`findByBookingId`, backed by the unique index).
+- **Identity.** **Goal:** read `src/lib/auth/session.ts:19-38`. **Check:** state the precedence of header, cookie and env default.

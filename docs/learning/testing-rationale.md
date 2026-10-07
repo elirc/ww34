@@ -11,3 +11,25 @@ This is worth testing because the host approval step is part of the product cont
 
 ## `scopes the guest trip query to the authenticated guest id` in `src/tests/data-isolation.test.ts`
 This behavior matters because travel history is sensitive personal data. The test proves `src/services/bookingService.ts` — `getGuestTrips()` chooses the owner id from the actor rather than from client-controlled input before calling `src/repositories/bookingRepository.ts` — `findBookingsForGuest()`. A more thorough production suite would add database-backed tests with two guests and verify that no cross-user rows are returned at the SQL layer.
+
+## `src/tests/pricing-boundaries.test.ts` (added with the calendar work)
+Six cases (`it` at lines 14, 19, 22, 29, 34, 40) cover night counting with inclusive seasonal endpoints and exact rounding,
+malformed rules and negative effective rates, direct date and guest-count validation, identical results across UTC,
+Los Angeles and Tokyo child processes (fixture `src/tests/fixtures/price-tz.ts`), UTC cancellation thresholds, and mock
+payment validation. The timezone case addresses the fuzzing suggestion above for the date-only model.
+
+## `src/tests/review-workflows.test.ts` (added with the review locking work)
+Five cases (lines 31, 41, 45, 49, 56) drive the real `reviewService` with transaction-bound repository mocks: re-read after
+the listing lock, foreign or missing booking, audit failure rollback, narrow P2002 mapping, and malformed direct commands.
+
+## Still missing
+
+| Missing test | Would expose | Location |
+|---|---|---|
+| ADMIN creates a review on a guest's booking | Admin becomes review author | `src/services/reviewService.ts:25, 35` |
+| Partial refund, then read the payment row | `REFUNDED` with original amount | `src/services/bookingService.ts:315-321` |
+| Commit failure after mock capture | Charge without a payment row (real provider) | `bookingService.ts:231-235` |
+| Admin host inbox | Self-scoped, empty result | `bookingService.ts:354-357` |
+
+**Exercise — Goal:** pick one and write it. **Check:** the admin-review test needs only the existing review fixture with the actor
+switched to `{ role: "ADMIN" }`; assert what `reviewRepository.create` receives as `authorId`.

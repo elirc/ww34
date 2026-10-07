@@ -8,6 +8,34 @@ At 23:30 UTC before check-in, the calendar difference is one. FLEXIBLE refunds t
 
 A changed booking fails after the second transaction-scoped read and before duplicate lookup or creation. An audit failure after creation restores the review fixture. A typed bookingId unique violation maps to conflict, but unrelated failures retain their original meaning. Reviewers should verify those boundaries in production calls rather than accepting a test of a separate helper as proof of service wiring.
 
+## Solutions to the additional exercises
+
+6. With a real provider, a commit failure after capture (for example a serialization error) leaves the card charged while
+   the booking stays `APPROVED` and no `Payment` row exists. Retrying would charge again unless the provider call carries an
+   idempotency key derived from the booking. Same shape for refunds at lines 310-313.
+7. `amountCents` stays the original captured amount and `status` becomes `REFUNDED` even for a partial refund; the refunded
+   amount is only visible in the audit metadata's `refundQuote`.
+8. None. `COMPLETED` exists in the enum and state machine only.
+9. Send `x-demo-user-id: <any user id>` or set the `demo_user_id` cookie; with neither, the server uses
+   `DEMO_DEFAULT_USER_ID`. The header wins over the cookie.
+
+## Senior-review findings
+
+1. **Identity is a client-chosen id** — `src/lib/auth/session.ts:22-25`. The comment at line 40 calls the loaded user record
+   the trusted boundary, but which user gets loaded is entirely up to the caller.
+2. **External calls inside database transactions** — `bookingService.ts:231-235` (capture) and `310-313` (refund) run inside
+   serializable transactions that may still roll back.
+3. **Partial refunds are recorded as full `REFUNDED`** — `bookingService.ts:315-321`; the payment row cannot answer "how much
+   was refunded".
+4. **Admins can author reviews for other people's stays** — `reviewService.ts:25, 29, 35` with `authorization.ts:33-35`.
+5. **`COMPLETED` is unreachable** — no writer; reviews rely on `PAID` plus check-out date instead.
+6. **Admin inbox and trips are empty** — `getHostInbox` and `getGuestTrips` accept ADMIN but query by the admin's own id
+   (`bookingService.ts:354-362`), so they return only the admin's own bookings.
+7. **Serialization failures are not retried** — every booking mutation uses `Serializable` (for example line 137) with no retry
+   wrapper, so contention surfaces as errors.
+8. **Advisory lock keys can collide** — `hashtext` is 32-bit (`bookingRepository.ts:45`); unrelated listings occasionally
+   serialize against each other. Harmless for correctness, worth knowing for latency.
+
 ## Source excerpt
 
 From [src/services/reviewService.ts](../src/services/reviewService.ts).

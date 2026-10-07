@@ -128,3 +128,21 @@
   `src/tests/auth-permission-enforcement.test.ts`: verify the failure occurs before any host-scoped repository read.
   `docs/learning/flow-traces.md`: verify the named functions match the actual code paths.
 - Stronger reviewer concern a junior might miss: Documentation that is not anchored to function names goes stale almost immediately.
+
+## Later work — calendar, money and review locking
+
+- Purpose in one sentence: make stays UTC date-only, make all money arithmetic safe-integer exact, and move review eligibility
+  under the listing lock.
+- Files: `src/lib/pricing/calendar.ts`, `src/lib/pricing/pricingEngine.ts`, `src/lib/validation/common.ts`,
+  `src/services/cancellationService.ts`, `src/services/reviewService.ts`, `src/services/paymentService.ts`, plus
+  `src/tests/pricing-boundaries.test.ts` and `src/tests/review-workflows.test.ts`. Before-states are in `astraupskill/snapshots/`.
+- Reviewer focus: the timezone test runs in real child processes; review tests use transaction-bound mocks, not PostgreSQL.
+
+## Open decisions found during doc review
+
+- Payment capture and refund still run inside database transactions (`src/services/bookingService.ts:231-235, 310-313`).
+- `COMPLETED` is never written; decide whether a job should complete stays after check-out.
+- ADMIN can author reviews on other people's bookings (`src/services/reviewService.ts:25, 35`).
+
+**Exercise — Goal:** write a decision record. **Check:** draft "Where should payment capture happen relative to the booking
+transaction?" with options (inside, before with idempotency key, after via outbox) and one con each grounded in this code.

@@ -50,3 +50,31 @@ erDiagram
   `Booking` stores `subtotalCents`, `seasonalAdjustmentCents`, `cleaningFeeCents`, `serviceFeeCents`, and `totalCents` in `prisma/schema.prisma` so old reservations do not change when future pricing rules are edited.
 - Reviews are tied to bookings instead of listing ids alone:
   `src/services/reviewService.ts` loads the booking first and refuses review creation unless the stay is already completed or paid and the checkout date has passed.
+
+## Booking status machine (`src/services/bookingStateMachine.ts:15-22`)
+
+| From | Allowed next | Written by |
+|---|---|---|
+| REQUESTED | APPROVED, REJECTED, CANCELLED | `approveBooking`, `cancelBooking` |
+| APPROVED | PAID, CANCELLED | `payBooking`, `cancelBooking` |
+| PAID | CANCELLED, COMPLETED | `cancelBooking`; **nothing writes COMPLETED** |
+| REJECTED, CANCELLED, COMPLETED | — | terminal |
+
+Because no code moves a booking to `COMPLETED`, every eligible review is written against a `PAID` booking whose check-out
+date has passed (`reviewService.ts:31-32`).
+
+## Blocking inventory
+
+Only `APPROVED` and `PAID` bookings block dates (`src/repositories/bookingRepository.ts:40`). Overlap uses half-open stays:
+`existing.checkIn < new.checkOut AND existing.checkOut > new.checkIn` (lines 68-73), so a check-out day can be the next
+guest's check-in day.
+
+## Money fields
+
+All amounts are integer cents validated as safe integers (`src/lib/pricing/calendar.ts:23-28`). A booking stores
+`subtotalCents`, `seasonalAdjustmentCents`, `cleaningFeeCents`, `serviceFeeCents` and `totalCents` at request time
+(`bookingService.ts:115-119`), so later listing price changes do not alter existing bookings. A refunded payment keeps its
+original `amountCents` and only its `status` changes to `REFUNDED` (`bookingService.ts:315-321`).
+
+**Exercise — Goal:** test the half-open rule. **Check:** with an `APPROVED` booking for March 7-10, decide whether a new request
+for March 10-12 conflicts (no) and whether March 9-11 conflicts (yes), using lines 68-73.

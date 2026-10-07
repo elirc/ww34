@@ -8,6 +8,33 @@ listingService uses the search schema before querying candidate listings and cal
 
 reviewService coordinates a separate post-stay command. Its initial transaction-scoped lookup identifies and authorizes the booking, its lock serializes listing lifecycle changes, and its second lookup supplies the facts actually used for eligibility and review creation. reviewRepository accepts the transaction client for duplicate reads and writes; auditRepository records the success in that same transaction.
 
+## Line-level map
+
+| Concern | Location |
+|---|---|
+| Demo identity | `src/lib/auth/session.ts:19-38` — `x-demo-user-id` header, then `demo_user_id` cookie, then `DEMO_DEFAULT_USER_ID` (`.env.example:2` sets `guest-demo`); the id is looked up in the database |
+| Role and ownership guards | `src/lib/guards/authorization.ts:16-40` — `requireRole`, `requireOwnershipOrAdmin`, `requireGuestBookingActor` (ADMIN always passes) |
+| Calendar primitives | `src/lib/pricing/calendar.ts` — `calendarDate` (4), `utcToday` (14), `stayNights` (18), `safeInteger` (23), `percentageCents` (30) |
+| Schema helpers | `src/lib/validation/common.ts:3-15` — `isoDateSchema` wraps `calendarDate`; `dateRangeFields` is unrefined; `dateRangeSchema` adds `validStay` |
+| Booking lifecycle | `src/services/bookingService.ts` — create (52-140), approve (142-196), pay (198-267), cancel (269-352) |
+| State machine | `src/services/bookingStateMachine.ts:15-28` |
+| Listing lock | `src/repositories/bookingRepository.ts:43-46` — `pg_advisory_xact_lock(hashtext(listingId))` |
+| Overlap query | `bookingRepository.ts:48-76` — blocking statuses, `checkIn < other.checkOut AND checkOut > other.checkIn` |
+| Pricing | `src/lib/pricing/pricingEngine.ts:12-45` |
+| Cancellation quote | `src/services/cancellationService.ts:9-29` |
+| Reviews | `src/services/reviewService.ts:17-47` |
+| Payments (mock) | `src/services/paymentService.ts` — `positiveAmount` (14), capture (21), refund (34) |
+
+## Pattern shared by every booking mutation
+
+Each of approve, pay and cancel follows the same five steps inside one serializable transaction: read the booking,
+authorize on that read, take the listing advisory lock, **re-read** the booking, then validate the transition and
+overlaps against the re-read. Creation takes the lock first because there is no booking yet. Reviews now follow the
+same pattern (`reviewService.ts:23-33`).
+
+**Exercise — Goal:** confirm the pattern. **Check:** for `payBooking`, give the line numbers of the first read (202), the
+authorization (208), the lock (210), the re-read (212), the transition check (218) and the overlap re-check (220-229).
+
 ## Source excerpt
 
 From [src/services/reviewService.ts](../src/services/reviewService.ts).

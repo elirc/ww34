@@ -10,6 +10,31 @@ After a booking is approved, payBooking parses the token command and rechecks st
 
 Finally inspect cancellation and review separately. Cancellation uses stored booking totals and an explicit instant for its quote. Review requires the stay to have ended and repeats ownership after its lock. Sharing a calendar contract does not make these different lifecycle decisions interchangeable.
 
+## Trace table — booking lifecycle with line numbers (`src/services/bookingService.ts`)
+
+| Step | Lines | Lock? | Outcome on failure |
+|---|---|---|---|
+| role guard | 56 | no | 403 |
+| command parse | 58 | no | 400 (Zod) |
+| past check-in | 59-61 | no | 400 |
+| advisory lock | 65 | yes | — |
+| published listing | 67-71 | yes | 404 |
+| own listing / capacity | 73-79 | yes | 409 / 400 |
+| overlapping APPROVED/PAID booking | 81-89 | yes | 409 |
+| host availability block | 91-97 | yes | 409 |
+| price | 99-106 | yes | 400 on bad rule or unsafe cents |
+| create + audit | 108-132 | yes | — |
+
+| Transition | Function | Allowed from (`bookingStateMachine.ts:15-22`) |
+|---|---|---|
+| APPROVED | `approveBooking` (142-196) | REQUESTED |
+| PAID | `payBooking` (198-267) | APPROVED |
+| REJECTED | `cancelBooking` by host/admin (289-291) | REQUESTED |
+| CANCELLED | `cancelBooking` | REQUESTED (guest), APPROVED, PAID |
+
+**Exercise — Goal:** trace a cancel by the host of a `REQUESTED` booking. **Check:** `nextStatus` is `REJECTED` (line 291), no
+refund quote (no payment), audit action `booking.rejected` (line 335).
+
 ## Source excerpt
 
 From [src/services/bookingService.ts](../src/services/bookingService.ts).

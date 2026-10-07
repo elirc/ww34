@@ -49,3 +49,21 @@ Risk if wrong: Guests can be over-refunded, under-refunded, or refunded when no 
 Where to look: `src/repositories/auditRepository.ts` — `log()`.
 Also see: `src/services/bookingService.ts` and `src/services/reviewService.ts`, which call `log()` inside the same transaction as the state change.
 Risk if wrong: Support and incident debugging lose the exact sequence of state changes that led to a problem.
+
+## Date-only calendar model
+Where to look: `src/lib/pricing/calendar.ts` — `calendarDate()`, `utcToday()`, `stayNights()`.
+Also see: `src/tests/pricing-boundaries.test.ts:29` for the three-timezone child-process test.
+Risk if wrong: The number of nights and refund thresholds would depend on the server's timezone and on DST.
+
+## Exact money arithmetic
+Where to look: `src/lib/pricing/calendar.ts` — `safeInteger()` and `percentageCents()` (BigInt multiplication, half-up rounding).
+Also see: `src/lib/pricing/pricingEngine.ts:12-45` where every intermediate total is re-validated.
+Risk if wrong: Float rounding drift or silent overflow in totals and refunds.
+
+## Lock, re-read, then decide
+Where to look: `src/services/reviewService.ts:23-33` and every mutation in `src/services/bookingService.ts`.
+Risk if wrong: Eligibility is decided on stale data while another request cancels or changes the booking.
+
+## Gap: external side effects inside transactions
+Where to look: `src/services/bookingService.ts:231-235` and `310-313`.
+Risk if wrong (with a real provider): a captured or refunded payment survives a database rollback.

@@ -23,4 +23,21 @@ Multi-tenancy is intentionally not included. The current domain is a consumer ma
 - `prisma`
   Data model and database bootstrap. `prisma/schema.prisma` defines the domain model, `prisma/migrations/0001_init/migration.sql` defines the initial PostgreSQL schema, and `prisma/seed.ts` creates demo users and seed data.
 - `src/tests`
-  Purposeful tests around invariants. `src/tests/auth-permission-enforcement.test.ts` guards host-route authorization and `src/tests/data-isolation.test.ts` guards owner scoping.
+  Purposeful tests around invariants. `src/tests/auth-permission-enforcement.test.ts` guards host-route authorization and `src/tests/data-isolation.test.ts` guards owner scoping. `src/tests/pricing-boundaries.test.ts` and `src/tests/review-workflows.test.ts` were added with the calendar and review-locking work described in `astraupskill/`.
+
+## Shared calendar and money layer
+
+`src/lib/pricing/calendar.ts` is now the single source for date-only parsing (`calendarDate`), the current UTC day
+(`utcToday`), night counting (`stayNights`), safe-integer checks and exact percentage rounding. Validation
+(`src/lib/validation/common.ts`), pricing (`src/lib/pricing/pricingEngine.ts`), cancellation
+(`src/services/cancellationService.ts`) and reviews (`src/services/reviewService.ts:32`) all call it, which is what makes the
+three-timezone child-process test meaningful.
+
+## Concurrency model
+
+Every booking mutation runs in a `Serializable` Prisma transaction and takes a per-listing advisory lock
+(`src/repositories/bookingRepository.ts:43-46`). There is no retry wrapper, so contention appears to clients as errors rather
+than being retried transparently.
+
+**Exercise — Goal:** find the lock users. **Check:** search `src/services` for `acquireListingLock(` and list the five call
+sites (create, approve, pay, cancel in `bookingService.ts`; create in `reviewService.ts`).

@@ -73,3 +73,21 @@
 7. `src/repositories/reviewRepository.ts` — `create()` inserts the review inside a transaction.
 8. `src/repositories/auditRepository.ts` — `log()` records `review.created`.
 9. Returns `{ data: Review }`
+
+Line references for the current review service (`src/services/reviewService.ts`): parse (19), transaction (22), first read
+and actor check (23-25), listing lock (26), re-read and eligibility (27-32), duplicate check (33), create and audit (34-39),
+P2002 mapping (42-45).
+
+## Flow: Guest cancels a paid booking
+
+1. `src/app/api/bookings/[bookingId]/cancel/route.ts` — resolves the actor and forwards the reason.
+2. `src/services/bookingService.ts:269-352` — `cancelBooking()` parses the reason, reads, checks guest/host/admin, locks,
+   re-reads, picks `CANCELLED` (a guest never produces `REJECTED`), asserts the transition.
+3. `src/services/cancellationService.ts:9-29` — `calculateRefundQuote()` from stored totals and the UTC day of `cancelledAt`.
+4. `src/services/paymentService.ts` — mock `refundPayment()` if the refundable amount is positive.
+5. `src/repositories/bookingRepository.ts` — `upsertPayment()` with `status: "REFUNDED"`, `updateBooking()`.
+6. `src/repositories/auditRepository.ts` — `booking.cancelled` with the full quote.
+7. Returns `{ booking, refundQuote }`.
+
+**Exercise — Goal:** predict a zero refund. **Check:** a STRICT booking cancelled 3 days before check-in returns a quote with
+`refundPercentage: 0`; state whether the payment row changes (no — step 4-5 are skipped when the refund is 0).

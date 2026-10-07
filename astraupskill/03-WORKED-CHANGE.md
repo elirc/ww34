@@ -8,6 +8,30 @@ Review creation and audit follow only after those checks. If the audit fails, th
 
 The fixture tests record the exact order of reads, lock, duplicate check, creation and audit. They then replace booking facts at lock acquisition to demonstrate why the second read matters. This verifies real service orchestration against a transaction-aware mock; it does not establish how a live PostgreSQL scheduler interleaves two requests.
 
+## The current review command, line by line (`src/services/reviewService.ts`)
+
+1. Line 19 — `createReviewSchema.parse(input)`; the route also parses (`src/app/api/reviews/route.ts:19`), so direct callers
+   get the same validation.
+2. Line 20 — an invalid injected clock throws.
+3. Line 22 — serializable transaction.
+4. Lines 23-25 — first read and `requireGuestBookingActor` (ADMIN passes for any booking).
+5. Line 26 — listing advisory lock.
+6. Lines 27-32 — re-read; repeat the actor check; listing unchanged; status `PAID` or `COMPLETED`; check-out not in the future.
+7. Line 33 — duplicate check through the transaction client.
+8. Lines 34-39 — create with `authorId: actor.id` and `recipientId: listing.hostId`, then audit.
+9. Lines 42-45 — a Prisma `P2002` whose target is exactly `bookingId` (or the index name `Review_bookingId_key`) becomes 409;
+   anything else propagates.
+
+## Two consequences of the code as written
+
+- **No booking ever becomes `COMPLETED`.** Only `bookingStateMachine.ts:19` mentions it; no service writes it. Reviews are
+  therefore always written against `PAID` bookings whose check-out has passed.
+- **An ADMIN can author a review on any booking.** `requireGuestBookingActor` returns early for ADMIN
+  (`authorization.ts:33-35`), and `authorId` is the actor (line 35), so the review appears to come from the admin, not the guest.
+
+**Exercise — Goal:** predict the admin path. **Check:** an ADMIN posts a review for a guest's past `PAID` booking; state
+whether it succeeds (yes), whose id becomes `authorId` (the admin's), and which line would need to change to forbid it.
+
 ## Source excerpt
 
 From [src/tests/review-workflows.test.ts](../src/tests/review-workflows.test.ts).

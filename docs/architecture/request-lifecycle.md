@@ -42,3 +42,32 @@ Request: Guest submits an invalid booking payload with checkout before checkin
 3. `src/lib/validation/common.ts` — `dateRangeSchema.refine()` rejects `checkOut <= checkIn`.
 4. `src/lib/http/api.ts` — `runRoute()` catches the `ZodError` and returns a validation envelope.
 5. Returns `400` with `{ error: "Invalid request payload", code: "VALIDATION_ERROR", issues }`
+
+## Updates after the calendar and review work
+
+- **Booking creation, step 3.** `createBookingSchema` now uses date-only `isoDateSchema` values and `validStay`
+  (`src/lib/validation/common.ts:3-15`): dates must be `YYYY-MM-DD` (or UTC-midnight `Date`s), and a stay is 1 through 366
+  nights. Timestamps with a time or offset are rejected.
+- **Booking creation, step 4.** The service parses the command again (`bookingService.ts:58`) and rejects a check-in before
+  the current UTC day (59-61) before opening the transaction.
+- **Invalid payload flow, step 3.** The rule is "1 to 366 nights", which also rejects `checkOut == checkIn`.
+
+## Request: Guest pays an approved booking
+
+1. `src/app/api/bookings/[bookingId]/pay/route.ts` — resolves the actor and forwards the token.
+2. `bookingService.payBooking()` (`src/services/bookingService.ts:198-267`) — parses the token, reads the booking, checks
+   `requireGuestBookingActor`, locks the listing, re-reads, asserts `APPROVED -> PAID`, re-checks overlaps.
+3. `paymentService.capturePayment()` — mock capture of `lockedBooking.totalCents` (server-owned amount), **inside** the
+   serializable transaction.
+4. `bookingRepository.upsertPayment()`, `updateBooking(status: "PAID")`, audit `payment.captured`.
+
+With a real provider, step 3 must be idempotent and reconciled, because a later rollback cannot undo a capture.
+
+## Request: Cancel a paid booking
+
+`bookingService.cancelBooking()` (269-352): actor must be guest, host or admin; lock; re-read; host/admin cancelling a
+`REQUESTED` booking produces `REJECTED`, otherwise `CANCELLED`; for a `PAID` booking compute `calculateRefundQuote()` and, if
+positive, call the mock refund and store the payment as `REFUNDED` with the **original** amount (315-321); audit with the quote.
+
+**Exercise — Goal:** predict a refund. **Check:** for a MODERATE listing cancelled 3 UTC days before check-in, state the refund
+percentage (50%) and which fee is excluded (service fee).

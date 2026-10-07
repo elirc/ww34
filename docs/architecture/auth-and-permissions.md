@@ -39,6 +39,21 @@ Inventory protection is part of authorization-adjacent security. `src/services/b
 - `ADMIN`
   Bypasses ownership checks in `src/lib/guards/authorization.ts` — `requireOwnershipOrAdmin()` and `requireGuestBookingActor()` but still goes through the same service methods and transaction boundaries as regular actors.
 
+## Review notes on this model
+
+- **Which user is loaded is the caller's choice.** Loading the `User` record (`src/lib/auth/session.ts:31-35`) proves the id
+  exists, not that the caller is that user. The id comes from `x-demo-user-id`, the `demo_user_id` cookie, or
+  `DEMO_DEFAULT_USER_ID` (lines 22-25). Treat this as a demo seam; a real provider would replace `getSessionUser()`.
+- **ADMIN bypasses are broad.** `requireGuestBookingActor()` returns early for ADMIN (`src/lib/guards/authorization.ts:33-35`),
+  so an admin can pay for, and review, any booking; in `createReview` the admin becomes the review's `authorId`
+  (`src/services/reviewService.ts:35`).
+- **ADMIN dashboards are self-scoped.** `getHostInbox()` and `getGuestTrips()` accept ADMIN but query by `actor.id`
+  (`src/services/bookingService.ts:354-362`), so an admin sees only their own rows, not everyone's.
+- **Reviews now follow the lock-and-reread pattern** too (`reviewService.ts:23-33`), not only approve and pay.
+
+**Exercise — Goal:** check an admin path. **Check:** as `admin-demo`, call `GET /api/dashboard/host-bookings`; predict 200 with
+an empty list (the admin owns no listings) and cite the line that scopes the query.
+
 ## Multi-tenancy note
 
 Multi-tenancy is not implemented. To add it later without a rewrite:

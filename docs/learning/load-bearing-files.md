@@ -62,3 +62,18 @@
 - What it calls: `src/lib/auth/session.ts`, `src/lib/validation/bookingSchemas.ts`, `src/services/bookingService.ts`, and `src/lib/http/api.ts`.
 - What would break or become insecure if this file were wrong: A malformed or unauthorized approval request could update booking status without workflow safeguards.
 - What a junior engineer would likely miswrite here: Changing booking status in the route instead of delegating to the service.
+
+## Load-bearing lines (quick index)
+
+| File | Line(s) | Why |
+|---|---|---|
+| `src/lib/pricing/calendar.ts` | 4-13 | Date-only parsing with round-trip check (rejects `2026-02-30` and timestamps) |
+| `src/lib/pricing/calendar.ts` | 30-35 | Exact `Math.round`-compatible percentage rounding in `BigInt` |
+| `src/repositories/bookingRepository.ts` | 40 | Only `APPROVED` and `PAID` block inventory |
+| `src/repositories/bookingRepository.ts` | 45 | Per-listing advisory lock |
+| `src/services/bookingService.ts` | 233 | Payment amount comes from the stored booking, not the client |
+| `src/services/reviewService.ts` | 27-33 | Eligibility re-read after the lock |
+| `src/lib/auth/session.ts` | 22-25 | Client-chosen demo identity |
+
+**Exercise — Goal:** connect a line to a failure. **Check:** explain what would go wrong if line 233 of `bookingService.ts` used an
+amount from the request body (a guest could underpay).

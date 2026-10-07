@@ -8,6 +8,36 @@ Review tests use actual service code and mocked repositories bound to a fake tra
 
 The original permission, state-transition, validation and guest-scope tests remain in the full run. The guest-query mock uses vi.hoisted so module import order cannot reference an uninitialized mock. When a check fails, distinguish a setup/import failure from a failed business assertion, retain its log, and rerun the complete affected suite after correcting the cause.
 
+## Test inventory (by `it(` location)
+
+| File | Line | Case |
+|---|---|---|
+| `src/tests/pricing-boundaries.test.ts` | 14 | night counting, inclusive rule endpoints, exact rounding |
+| | 19 | unknown/reversed rules, negative effective rate |
+| | 22 | direct request/search dates and integer guest count |
+| | 29 | identical results in UTC, Los Angeles and Tokyo child processes (`src/tests/fixtures/price-tz.ts`) |
+| | 34 | UTC policy thresholds, service fee excluded, no refund at check-in |
+| | 40 | mock payment amounts/tokens; no token material returned |
+| `src/tests/review-workflows.test.ts` | 31, 41, 45, 49, 56 | re-read after lock; foreign/missing booking; audit rollback; P2002 mapping; malformed commands |
+| `src/tests/auth-permission-enforcement.test.ts` | 22 | guest rejected from host inbox |
+| `src/tests/booking-state-transition.test.ts` | 6 | REQUESTED -> PAID rejected |
+| `src/tests/data-isolation.test.ts` | 27 | guest trip query scoped to the guest id |
+| `src/tests/validation-boundary.test.ts` | 6 | check-out before check-in rejected |
+
+The recorded full run counts 31 tests; some `it` blocks may expand (for example through loops), so the table lists
+locations rather than a count.
+
+## What none of the tests cover
+
+- `payBooking` and `cancelBooking` end to end (the payment and refund adapters are tested alone).
+- The admin review path described in [03-WORKED-CHANGE.md](03-WORKED-CHANGE.md).
+- A real PostgreSQL run of the advisory lock or of serializable conflicts; Prisma does not retry serialization failures,
+  so a conflicting request surfaces as an error to the client.
+
+**Exercise — Goal:** write a missing test. **Check:** with repository doubles, cancel a `PAID` FLEXIBLE booking two days
+before check-in and assert that `upsertPayment` receives `status: "REFUNDED"` and `amountCents` equal to the **original**
+payment amount (`bookingService.ts:315-321`) — then decide whether that is what you want stored.
+
 ## Source excerpt
 
 From [src/tests/pricing-boundaries.test.ts](../src/tests/pricing-boundaries.test.ts).

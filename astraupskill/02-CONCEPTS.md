@@ -8,6 +8,35 @@ Cents must remain safe integers throughout the calculation. Percentage multiplic
 
 Cancellation uses the UTC date containing the injected cancelledAt instant. FLEXIBLE refunds the refundable base at least one date before check-in; MODERATE refunds all at five days and half at one through four; STRICT refunds half at seven or more. Service fees are excluded in every case. These are the demo's written rules, not claims about an external rental platform.
 
+## The arithmetic, line by line
+
+- `calendarDate` (`src/lib/pricing/calendar.ts:4-13`) accepts a `Date` at UTC midnight or a `YYYY-MM-DD` string, and
+  round-trips the string through `toISOString()` so `2026-02-30` (which `Date` would roll to March 2) is rejected.
+- `utcToday` (14-17) floors an instant to its UTC day.
+- `stayNights` (18-22) counts whole UTC days and enforces 1..366.
+- `percentageCents` (30-35) computes `base * percent + 50` as a `BigInt`, then divides by 100 rounding toward negative
+  infinity for negative numerators — equivalent to `Math.round(base * percent / 100)` without float error.
+- `calculateBookingPrice` (`pricingEngine.ts:12-45`) validates every rule first (18-28), then for each night sums all
+  matching rule adjustments against the **base** rate (30-39) and rejects a negative effective nightly rate (36).
+
+## Cancellation thresholds (`cancellationService.ts:19-25`)
+
+| Policy | Days before check-in (UTC dates) | Refund of the refundable base |
+|---|---|---|
+| FLEXIBLE | ≥ 1 | 100% |
+| MODERATE | ≥ 5 / 1-4 | 100% / 50% |
+| STRICT | ≥ 7 | 50% |
+| any | ≤ 0 | 0% |
+
+The refundable base is subtotal + seasonal adjustment + cleaning fee (lines 16-17); the service fee is never refunded
+(line 18 adds it only to `total`).
+
+**Exercise — Goal:** apply the half-rounding rule. **Check:** compute by hand, following lines 32-33:
+`percentageCents(333, 50)` — numerator `16650 + 50 = 16700`, non-negative, `16700 / 100 = 167`;
+`percentageCents(333, -50)` — numerator `-16650 + 50 = -16600`, negative, `(-16600 - 99) / 100 = -16699 / 100`, which
+BigInt division truncates to `-166`. Confirm both equal `Math.round(166.5)` (167) and `Math.round(-166.5)` (-166). A
+naive `Math.trunc` of the negative case would have produced the wrong sign of rounding.
+
 ## Source excerpt
 
 From [src/services/cancellationService.ts](../src/services/cancellationService.ts).

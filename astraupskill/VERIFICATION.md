@@ -50,6 +50,12 @@ export const paymentService = {
 
 [README](README.md) / [01-CODEBASE-MAP](01-CODEBASE-MAP.md) / [02-CONCEPTS](02-CONCEPTS.md) / [03-WORKED-CHANGE](03-WORKED-CHANGE.md) / [04-TESTING-AND-DEBUGGING](04-TESTING-AND-DEBUGGING.md) / [05-PRACTICE](05-PRACTICE.md) / [06-SOLUTIONS-AND-REVIEW](06-SOLUTIONS-AND-REVIEW.md) / [07-TRACE-LAB](07-TRACE-LAB.md) / [VERIFICATION](VERIFICATION.md)
 
+## Note on the evidence links
+
+Only the four `.json` records are present in `evidence/` in this repository. The `.log` files linked in the table below
+(`resume14-*.log`) are not included, so those links do not resolve here. The JSON records are historical; re-run the
+commands before relying on them.
+
 ## Recorded command evidence
 
 The full suite passed **31 tests**. Counts refer to tests, not commands.
